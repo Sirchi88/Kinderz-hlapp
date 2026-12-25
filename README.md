@@ -1,4 +1,4 @@
-# Lumis Wolkenreich
+# Lumi zählt
 
 Zählspiel für Kinder ab etwa 3 Jahren: Das Papier-Einhorn Lumi lebt in einer pastellfarbenen Origami-Welt.
 Läuft als Web-App im Browser, gedacht für iPad und iPhone im Querformat. Kein Konto, keine Werbung, kein Build-Schritt.
