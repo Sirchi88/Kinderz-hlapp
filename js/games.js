@@ -1,0 +1,89 @@
+// Die vier Spiele. "g" ist der Spielkontext aus main.js: nach dem Verlassen löst sich kein await mehr auf.
+import{world as w,V}from'./world.js';
+import{art,dots,food,icon,split}from'./art.js';
+import{note}from'./store.js';
+import{fx}from'./sound.js';
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const praise=()=>'ja'+(1+Math.floor(Math.random()*3));
+/* gemischter Stapel: jede Zahl kommt dran, nie zweimal hintereinander */
+const bag=max=>{let b=[],last;return()=>{if(!b.length)b=[...Array(max)].map((_,i)=>i+1).sort(()=>Math.random()-.5);if(b[0]===last&&b.length>1)b.push(b.shift());return last=b.shift()}};
+const face=(n,k)=>k.show==='augen'?`<span class="dd${n>6?' two':''}">${dots(n)}</span>`:`<span class="zf">${n}</span>`;
+const options=(n,max)=>{if(max<=3)return[1,2,3].slice(0,max);const lo=Math.max(1,Math.min(max-3,n-Math.floor(Math.random()*4)));return[0,1,2,3].map(i=>lo+i)};
+const slow=(g,...ids)=>Promise.all([g.say(...ids),g.wait(.6)]);
+
+export const blitz=async g=>{
+ const k=g.k,next=bag(k.max);w.cut('blitz');w.lumi.size=1.12;w.lumi.home=V(-1.45,.04,.35);
+ for(let round=0;round<5;round++){
+  const n=next(),vs=split(n),two=vs.length>1,ds=w.dice.slice(0,vs.length);
+  ds.forEach((d,i)=>{d.g.visible=true;const s=two?1.05:1.45;d.g.scale.setScalar(s);d.g.position.set(two?.72+i*1.55:1.35,two?.78:1,.4);d.hi(0)});if(!two)w.dice[1].g.visible=false;
+  g.bottom('');g.repeat(['wuerfeln']);g.say('wuerfeln');
+  await g.tap(ds.map(d=>d.g));fx('roll');g.hush();await Promise.all(ds.map((d,i)=>d.roll(vs[i])));
+  const cover=on=>Promise.all(ds.map((d,i)=>{const c=w.covers[i],p=d.g.position,s=two?.86:1.12;c.visible=true;c.scale.set(s*1.5,s*2.1,s*1.4);fx('puff');return w.tween(.38,u=>{const v=on?1-w.ease(u):w.ease(u);c.position.set(p.x,p.y+.1+v*6.5,p.z+.75)}).then(()=>{if(!on)c.visible=false})}));
+  await g.wait(k.flash);await cover(true);
+  let open=false,first=true;const off=new Set();g.repeat(['wieviele']);g.say('wieviele');
+  for(;;){
+   const a=await g.choose(options(n,k.max).sort((a,b)=>a-b).map(v=>({v,html:face(v,k),label:String(v),off:off.has(v)})),open?null:{v:'eye',html:icon.eye,label:'Noch einmal zeigen'},round+'/'+n);
+   if(a==='eye'){g.lock();await cover(false);await g.wait(k.flash);await cover(true);continue}
+   if(first){note(k,'blitz',n,a===n);first=false}
+   g.lock();if(!open){await cover(false);open=true}
+   if(a===n){fx('good');g.num(n);w.joy(w.lumi);await slow(g,praise(),n);break}
+   off.add(a);fx('oops');await g.say('zaehlen');let c=0;for(const d of ds){for(let i=1;i<=d.value;i++){d.hi(i);fx('tap');g.num(++c);await slow(g,c)}}await g.wait(.5);ds.forEach(d=>d.hi(0));g.num();
+  }
+  g.num();g.step()}
+};
+
+export const feed=async g=>{
+ const k=g.k,next=bag(k.max),kinds=Object.keys(w.FOOD);w.cut('feed');w.lumi.size=1.12;w.lumi.home=V(-1.55,.04,.2);
+ for(let round=0;round<5;round++){
+  const n=next(),kind=kinds[round%3],wish=n===1?['moechte',kind+'1']:['moechte',n,kind],on=[],pile=[];let first=true,done=false;
+  for(let i=0;i<6;i++){const m=w.FOOD[kind]();m.position.set([-.25,.12,.32,-.1,.22,-.32][i],[.12,.18,.1,.2,.02,.05][i],[.22,.3,.05,-.12,-.25,-.05][i]);m.rotation.set(.4,i*1.4,.3);w.basket.add(m);pile.push(m)}g.trash.push(...pile);
+  g.bubble(face(n,k)+`<span class="fd">${food(kind)}</span>`,()=>w.screen(w.lumi.g.position.clone().add(V(1.45,2.3,0))));
+  g.repeat(wish);g.say(...wish);
+  const fly=(m,to,h=.8)=>{const a=m.position.clone();return w.tween(.38,u=>{m.position.lerpVectors(a,to,w.ease(u));m.position.y+=Math.sin(u*Math.PI)*h})};
+  const talk=()=>{if(k.show==='augen'&&on.length)g.say(on.length)};
+  const add=()=>{if(on.length>=10)return;const m=w.FOOD[kind]();m.scale.setScalar(1.08);m.position.copy(w.basket.position).add(V(0,.4,.2));m.userData.food=1;w.S.add(m);g.trash.push(m);on.push(m);fx('tap');fly(m,w.slot(on.length-1));talk()};
+  const back=m=>{on.splice(on.indexOf(m),1);fx('puff');fly(m,w.basket.position.clone().add(V(0,.3,0))).then(()=>w.S.remove(m));on.forEach((o,i)=>fly(o,w.slot(i),.1));talk()};
+  while(!done){
+   const listen=()=>g.listen(()=>[w.basket,...on],o=>o===w.basket?add():back(o));listen();
+   await g.button(icon.check,'Fertig');g.deaf();if(!on.length){g.say(...wish);continue}
+   g.lock();const ok=on.length===n;if(first){note(k,'feed',n,ok);first=false}
+   if(ok){fx('good');g.bubble();await g.wait(.45);const mouth=()=>w.lumi.g.position.clone().add(V(1.05,1.62,.5));let c=0;for(const m of[...on].reverse()){const a=m.position.clone(),to=mouth();await w.tween(.34,u=>{m.position.lerpVectors(a,to,u);m.position.y+=Math.sin(u*Math.PI)*.6;m.scale.setScalar(1.08*(1-u*.55))});w.S.remove(m);fx('munch');g.num(++c);await slow(g,c)}g.num();w.joy(w.lumi);await slow(g,'lecker',praise());done=true}
+   else{fx('oops');await g.say('ichzaehle');let c=0;for(const m of on){fx('tap');g.num(++c);await Promise.all([slow(g,c),fly(m,m.position.clone(),.35)])}await g.wait(.3);g.num();await g.say(...wish)}
+  }
+  pile.forEach(m=>w.basket.remove(m));g.step()}
+};
+
+export const hop=async g=>{
+ const two=await g.ask('wer',[{v:false,html:art(g.k.animal),label:'Allein'},{v:true,html:art(g.k.animal)+art(g.other.animal),label:'Zu zweit'}]);
+ w.cut('hop');const P=[{k:g.k,a:w.lumi,at:0,z:two?.3:0}];if(two)P.push({k:g.other,a:w.pal,at:0,z:-.36});g.players(P.map(p=>p.k));
+ const spot=(p,i)=>()=>w.steps[i].g.position.clone().add(V(two?p.z:0,0,two?p.z*.8:0));
+ P.forEach(p=>{p.a.size=two?.72:.82;p.a.home=spot(p,0);p.a.g.visible=true});
+ for(let trip=0,i=0;trip<2;i++){
+  const p=P[i%P.length];if(p.at===10)continue;const k=p.k,goalMode=k.show==='ziffer';w.focus=p.a;
+  if(two){g.turnOf(k.animal);await g.say('dran')}else g.say('wuerfeln');g.repeat(['wuerfeln']);
+  w.dice[0].g.visible=true;w.dice[0].box.castShadow=false;await g.roll();const n=1+Math.floor(Math.random()*Math.min(6,k.max));fx('roll');await w.dice[0].roll(n,0);await slow(g,n);
+  const goal=Math.min(10,p.at+n);
+  if(goalMode){g.repeat(['wohin']);g.say('wohin');const o=await g.tap(w.steps.slice(1).map(s=>s.g.userData.hit)),s=o.userData.step;note(k,'hop',n,s===goal);if(s===goal){fx('good');await g.say(praise())}else{fx('oops');await g.say('zaehlen')}}
+  else{g.repeat(['huepf']);if(!g.told){g.told=1;g.say('huepf')}}
+  while(p.at<goal){if(!goalMode)await g.tap([],true);const s=w.steps[++p.at],to=p.at;fx('hop');await w.jump(p.a,spot(p,to));g.num(to);const sg=s.g.userData.sign;w.tween(.5,u=>sg.scale.setScalar(1+Math.sin(u*Math.PI)*.45));if(goalMode)await slow(g,to);else g.say(to)}
+  await g.wait(.7);g.num();
+  if(p.at===10){fx('win');w.confetti(p.a.g.position);w.joy(p.a,true);await slow(g,'da');await g.wait(1);if(two){if(P.every(q=>q.at===10))break}else{g.step();if(++trip<2){p.at=0;p.a.home=spot(p,0)}}}
+ }
+ if(two){w.joy(w.lumi,true);w.joy(w.pal,true);await g.wait(1.3)}w.pal.g.visible=false;
+};
+
+/* Ziffern als Schreibwege, Reihenfolge wie beim Schreiben */
+const WAY={1:['M26 52L56 16L56 124'],2:['M24 44C24 8 78 8 76 44C75 70 40 92 22 124L80 124'],3:['M26 28C40 6 78 14 72 42C69 60 52 64 44 65C62 64 82 74 79 96C76 128 34 132 22 106'],4:['M56 14L20 88L84 88','M64 60L64 126'],5:['M34 18L30 64C50 50 82 62 80 92C78 126 36 132 22 110','M34 18L76 18'],6:['M68 16C40 30 22 62 24 94C26 132 78 132 78 94C78 62 34 62 25 92'],7:['M22 18L80 18L42 124'],8:['M72 36C66 6 26 10 28 38C30 64 78 70 76 98C74 132 24 132 24 98C24 70 70 64 72 36'],9:['M76 44C74 8 24 8 24 44C24 80 74 80 76 44C78 80 70 106 52 124'],10:['M14 50L42 16L42 124','M116 16C68 16 68 124 116 124C164 124 164 16 116 16']};
+export const trace=async g=>{
+ const next=bag(g.k.max);w.cut('trace');w.lumi.size=1.12;w.lumi.home=V(-1.1,.04,.2);
+ for(let round=0;round<3;round++){
+  const n=next(),wide=n>9?166:100,el=g.panel(`<div class="pad"><svg id="pad" viewBox="0 0 ${wide} 140" role="img" aria-label="Die Zahl ${n} zum Nachfahren">${WAY[n].map(d=>`<path class="way" d="${d}"/>`).join('')}${WAY[n].map(d=>`<path class="ink" d="${d}"/>`).join('')}${WAY[n].map(d=>`<path class="mid" d="${d}"/>`).join('')}<g id="tip"><circle r="9"/><path d="M-3.5-4 3 0-3.5 4"/></g></svg><div class="cnt">${dots(n)}</div></div>`);
+  const svg=el.querySelector('#pad'),tip=el.querySelector('#tip'),inks=[...el.querySelectorAll('.ink')];
+  g.repeat(['nachfahren']);g.say(n).then(()=>{if(round===0)g.say('nachfahren')});let lifts=0;
+  for(const ink of inks){const len=ink.getTotalLength(),N=Math.ceil(len/3),pt=[...Array(N+1)].map((_,i)=>ink.getPointAtLength(i/N*len));let at=0;ink.style.strokeDasharray=len+' '+(len+20);
+   const draw=()=>{ink.style.strokeDashoffset=len*(1-at/N);ink.style.opacity=at?1:0;const a=pt[at],b=pt[Math.min(N,at+3)],c=pt[Math.max(0,Math.min(N,at+3)-3)];tip.setAttribute('transform',`translate(${a.x} ${a.y}) rotate(${Math.atan2(b.y-c.y,b.x-c.x)*180/Math.PI})`)};draw();
+   await g.live(new Promise(done=>{let down=false;const move=e=>{if(!down)return;const q=new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse());let best=-1,bd=19;for(let i=at;i<=Math.min(N,at+9);i++){const d=Math.hypot(pt[i].x-q.x,pt[i].y-q.y);if(d<bd){bd=d;best=i}}if(best>at){at=best;if(at>=N-1){at=N;draw();svg.onpointerdown=svg.onpointermove=svg.onpointerup=svg.onpointercancel=null;done()}else draw()}};
+    svg.onpointerdown=e=>{down=true;svg.setPointerCapture(e.pointerId);move(e)};svg.onpointermove=e=>(e.getCoalescedEvents?.()||[]).concat(e).forEach(move);svg.onpointerup=svg.onpointercancel=()=>{down=false;lifts++}}));fx('tap')}
+  tip.remove();note(g.k,'trace',n,lifts<=inks.length+2);fx('good');w.joy(w.lumi);el.firstChild.classList.add('ok');await slow(g,praise(),n);await g.wait(.5);g.step()}
+};
+export const ROUNDS={blitz:5,feed:5,hop:2,trace:3};
