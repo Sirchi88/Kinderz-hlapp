@@ -1,4 +1,4 @@
-// Die vier Spiele. "g" ist der Spielkontext aus main.js: nach dem Verlassen löst sich kein await mehr auf.
+// Die Spiele. "g" ist der Spielkontext aus main.js: nach dem Verlassen löst sich kein await mehr auf.
 import{world as w,V}from'./world.js';
 import{art,dots,food,icon,split}from'./art.js';
 import{note,kidId}from'./store.js';
@@ -53,23 +53,50 @@ export const feed=async g=>{
   pile.forEach(m=>w.basket.remove(m));g.step()}
 };
 
+/* erst laut sagen: Lumi hört zu und vergleicht mit den vorgesprochenen Zahlen.
+   Niemand bleibt hängen: nach zwei Versuchen oder ohne Mikrofon geht es einfach weiter. */
+const speak=async(g,n,ask,count,head='')=>{
+ if(!g.canSay(n))return false;let first=true;g.repeat([ask]);
+ for(let turn=0,silent=0;turn<2;){
+  g.bottom(head);await g.say(turn||silent?'lauter':ask);
+  const r=await g.hear(n,head);if(r.off)return false;
+  if(r.n===null&&!r.ok){if(++silent>1)return false;continue}
+  if(first){note(g.k,'say',n,r.ok);first=false}
+  if(r.ok){fx('good');g.num(n);w.joy(w.focus||w.lumi);await slow(g,praise(),n);g.num();return true}
+  g.bottom(head);fx('oops');await g.say('zaehlen');await count();turn++;
+ }
+ return false;
+};
+
 export const hop=async g=>{
  const two=await g.ask('wer',[{v:false,html:art(g.k.animal),label:'Allein'},{v:true,html:art(g.k.animal)+art(g.other.animal),label:'Zu zweit'}]);
- w.cut('hop');const P=[{k:g.k,a:w.lumi,at:0,z:two?.3:0}];if(two)P.push({k:g.other,a:w.pal,at:0,z:-.36});g.players(P.map(p=>p.k));
+ const P=[{k:g.k,a:w.lumi,at:0,z:two?.3:0}];if(two)P.push({k:g.other,a:w.pal,at:0,z:-.36});const me=g.k,die=w.dice[0],HEAD='<button id="roll" aria-label="Würfel" disabled></button>';
  const spot=(p,i)=>()=>w.steps[i].g.position.clone().add(V(two?p.z:0,0,two?p.z*.8:0));
- P.forEach(p=>{p.a.size=two?.72:.82;p.a.home=spot(p,0);p.a.g.visible=true});
- for(let trip=0,i=0;trip<2;i++){
-  const p=P[i%P.length];if(p.at===10)continue;const k=p.k,goalMode=k.show==='ziffer';w.focus=p.a;
+ P.forEach(p=>{p.a.fly=false;p.a.size=two?.72:.82;p.a.home=spot(p,0);p.a.g.visible=true});
+ /* erst das ganze Feld zeigen, dann heranfahren */
+ w.focus=w.lumi;w.cut('board');die.g.visible=false;await g.wait(2.2);
+ let stars=0,told=0;const land=async(p,to,h,d)=>{p.at=to;await w.jump(p.a,spot(p,to),h,d);for(;stars<2&&Math.max(...P.map(q=>q.at))>=(stars+1)*10;stars++)g.step(true)};
+ for(let i=0;P.some(p=>p.at<w.LAST);){
+  const p=P[i%P.length];if(p.at===w.LAST){i++;continue}const k=g.k=p.k;w.focus=p.a;w.cut('hop');
   if(two){g.turnOf(k);await g.say(kidId(k),'dran')}else g.say('wuerfeln');g.repeat(['wuerfeln']);
-  w.dice[0].g.visible=true;w.dice[0].box.castShadow=false;await g.roll();const n=1+Math.floor(Math.random()*Math.min(6,k.max));fx('roll');await w.dice[0].roll(n,0);await slow(g,n);
-  const goal=Math.min(10,p.at+n);
-  if(goalMode){g.repeat(['wohin']);g.say('wohin');const o=await g.tap(w.steps.slice(1).map(s=>s.g.userData.hit)),s=o.userData.step;note(k,'hop',n,s===goal);if(s===goal){fx('good');await g.say(praise())}else{fx('oops');await g.say('zaehlen')}}
-  else{g.repeat(['huepf']);if(!g.told){g.told=1;g.say('huepf')}}
-  while(p.at<goal){if(!goalMode)await g.tap([],true);const s=w.steps[++p.at],to=p.at;fx('hop');await w.jump(p.a,spot(p,to));g.num(to);const sg=s.g.userData.sign;w.tween(.5,u=>sg.scale.setScalar(1+Math.sin(u*Math.PI)*.45));if(goalMode)await slow(g,to);else g.say(to)}
-  await g.wait(.7);g.num();
-  if(p.at===10){fx('win');w.confetti(p.a.g.position);w.joy(p.a,true);await slow(g,'da');await g.wait(1);if(two){if(P.every(q=>q.at===10))break}else{g.step();if(++trip<2){p.at=0;p.a.home=spot(p,0)}}}
+  die.hi(0);die.g.visible=true;die.box.castShadow=false;await g.roll();const n=1+Math.floor(Math.random()*Math.min(6,k.max));g.hush();fx('roll');await die.roll(n,0);
+  const count=async()=>{for(let c=1;c<=n;c++){die.hi(c);fx('tap');g.num(c);await slow(g,c)}await g.wait(.4);die.hi(0);g.num()};
+  await speak(g,n,'sagzahl',count,HEAD);
+  /* so oft tippen, wie der Würfel zeigt, dann mit dem Haken bestätigen */
+  let first=true;g.repeat(['wieoft']);if(told<P.length){told++;g.say('wieoft')}
+  for(;;){
+   const c=await g.taps(HEAD,c=>{fx('hop');if(k.show==='augen')g.say(c)}),ok=c===n;if(first){note(k,'hop',n,ok);first=false}
+   if(ok)break;g.bottom(HEAD);fx('oops');await g.say(c>n?'zuviel':'zuwenig','zaehlen');await count();
+  }
+  g.bottom('');die.g.visible=false;fx('good');
+  for(let c=1;c<=n&&p.at<w.LAST;c++){fx('hop');g.num(c);await Promise.all([land(p,p.at+1),slow(g,c)])}
+  await g.wait(.4);g.num();
+  if(w.JUMP[p.at]){fx('win');g.say('bogen');p.a.fly=true;await land(p,w.JUMP[p.at],2.2,2.2);p.a.fly=false;w.confetti(p.a.g.position,20);await g.wait(1)}
+  else if(w.STARS.includes(p.at)){fx('good');w.confetti(p.a.g.position,24);w.joy(p.a);await g.say('nochstern');await g.wait(.3);continue}
+  if(p.at===w.LAST){fx('win');w.confetti(p.a.g.position);w.joy(p.a,true);await slow(g,'da');await g.wait(1)}
+  i++;
  }
- if(two){w.joy(w.lumi,true);w.joy(w.pal,true);await g.wait(1.3)}w.pal.g.visible=false;
+ g.k=me;g.step();if(two){w.joy(w.lumi,true);w.joy(w.pal,true);await g.wait(1.3)}w.pal.g.visible=false;w.focus=null;
 };
 
 /* Ziffern als Schreibwege, Reihenfolge wie beim Schreiben */
@@ -98,13 +125,14 @@ export const finger=async g=>{
   w.cut('finger');w.lumi.size=1.12;w.lumi.home=V(-1.55,.04,.2);
   const n=next(),two=n>5,hs=w.hands.slice(0,two?2:1),part=two?[5,n-5]:[n];
   hs.forEach((h,i)=>{h.hi(-1);h.g.visible=true;h.show(0,.01);h.g.scale.setScalar(two?.86:1.12);h.g.position.set(two?.5+i*1.72:1.4,two?.52:.6,.7)});w.disc.visible=true;w.disc.scale.set(two?1.42:1,two?.9:1,1);w.disc.position.set(two?1.36:1.4,two?1.2:1.42,-.35);
-  g.bottom('');g.repeat(['wiefinger']);await g.wait(.5);fx('hop');await Promise.all(hs.map((h,i)=>h.show(part[i])));g.say('wiefinger');
+  g.bottom('');g.repeat(['wiefinger']);await g.wait(.5);fx('hop');await Promise.all(hs.map((h,i)=>h.show(part[i])));const count=async()=>{let c=0;for(const h of hs){for(const i of h.up){h.hi(i);fx('tap');g.num(++c);await slow(g,c)}h.hi(-1)}await g.wait(.4);g.num()};
+  const said=await speak(g,n,'sagfinger',count);g.repeat([said?'tippzahl':'wiefinger']);g.say(said?'tippzahl':'wiefinger');
   const off=new Set();let first=true;
   for(;;){
    const a=await g.choose(options(n,k.max).map(v=>({v,html:`<span class="zf">${v}</span>`,label:String(v),off:off.has(v)})));g.lock();
    if(first){note(k,'finger',n,a===n);first=false}
    if(a===n){fx('good');g.num(n);w.joy(w.lumi);await slow(g,praise(),n);await g.wait(.3);g.num();break}
-   off.add(a);fx('oops');await g.say('zaehlen');let c=0;for(const h of hs){for(const i of h.up){h.hi(i);fx('tap');g.num(++c);await slow(g,c)}h.hi(-1)}await g.wait(.4);g.num();
+   off.add(a);fx('oops');await g.say('zaehlen');await count();
   }
   await paint(g,n);g.step()}
 };
@@ -125,4 +153,4 @@ export const hear=async g=>{
   }
   if(k.draw)await paint(g,n);g.step()}
 };
-export const ROUNDS={blitz:5,feed:5,hop:2,trace:3,finger:4,hear:5};
+export const ROUNDS={blitz:5,feed:5,hop:3,trace:3,finger:4,hear:5};

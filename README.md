@@ -34,7 +34,7 @@ Die App braucht einen Webserver, ein Doppelklick auf `index.html` reicht nicht:
 - `js/store.js`: Spielstand und Lernstand
 - `vorschau/`: die drei Look-Entwürfe, umgesetzt wurde A
 
-Namen, Spielstand und Sprachaufnahmen bleiben auf dem Gerät und werden nirgendwohin gesendet.
+Namen, Spielstand, Sprachaufnahmen und gelernte Klangmerkmale (`js/ear.js`) bleiben auf dem Gerät und werden nirgendwohin gesendet.
 
 ## Regeln für neue Spiele
 

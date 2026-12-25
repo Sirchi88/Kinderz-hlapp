@@ -7,13 +7,16 @@ blitz:'Würfel-Blitz!',feed:'Fütter Lumi!',hop:'Hüpfpfad!',trace:'Zahlen malen
 wuerfeln:'Tippe auf den Würfel!',wieviele:'Wie viele Punkte waren das?',zaehlen:'Schau, wir zählen zusammen.',
 ja1:'Ja, genau!',ja2:'Super gemacht!',ja3:'Das stimmt!',
 moechte:'Ich möchte',erdbeere1:'eine Erdbeere',erdbeere:'Erdbeeren',karotte1:'eine Karotte',karotte:'Karotten',apfel1:'einen Apfel',apfel:'Äpfel',
-wiefinger:'Wie viele Finger siehst du?',wo:'Wo ist die',male:'Und jetzt male die',
+wiefinger:'Wie viele Finger siehst du?',sagfinger:'Wie viele Finger siehst du? Sag es laut!',sagzahl:'Welche Zahl ist das? Sag sie laut!',lauter:'Sag es noch einmal, ganz laut!',tippzahl:'Und jetzt tippe auf die Zahl!',sag:'Sag mal:',wo:'Wo ist die',male:'Und jetzt male die',
 ichzaehle:'Ich zähle mal:',lecker:'Mmh, lecker!',
-wohin:'Wohin hüpfe ich? Tippe auf die Wolke!',huepf:'Tippe und hüpfe mit mir!',wer:'Wer hüpft mit?',dran:'Jetzt bist du dran!',da:'Juhu, wir sind da!',
+wieoft:'Wie oft soll ich hüpfen? Tippe für jeden Hüpfer und drücke dann auf den Haken!',zuviel:'Das waren zu viele Hüpfer.',zuwenig:'Da fehlen noch Hüpfer.',nochstern:'Ein Stern! Du darfst noch einmal würfeln.',bogen:'Hui, der Regenbogen trägt mich weiter!',wer:'Wer hüpft mit?',dran:'Jetzt bist du dran!',da:'Juhu, wir sind da!',
 nachfahren:'Fahre die Zahl mit dem Finger nach.',sticker:'Du bekommst einen Sticker!',album:'Das sind deine Sticker.',muede:'Ich bin müde. Bis bald!'};
 /* die Namen der Kinder sind eigene, aufnehmbare Bausteine */
 export const syncNames=()=>state.kids.forEach((k,i)=>PHRASES['kid'+i]=k.name?k.name+'!':'');syncNames();
-let ac,out,musicGain;
+let ac,out,musicGain,mute=false;
+export const audio=()=>{unlock();return ac};
+/* solange Lumi zuhört, schweigt die Musik */
+export const quiet=on=>{mute=on;if(musicGain)musicGain.gain.value=on?0:1};
 export const unlock=()=>{try{if(!ac){ac=new(window.AudioContext||window.webkitAudioContext)();out=ac.createGain();out.connect(ac.destination);musicGain=ac.createGain();musicGain.connect(ac.destination);setInterval(music,400)}if(ac.state!=='running')ac.resume()}catch{}};
 /* ---- eigene Aufnahmen in IndexedDB ---- */
 const db=new Promise(r=>{try{const q=indexedDB.open('lumi-stimme',1);q.onupgradeneeded=()=>q.result.createObjectStore('ton');q.onsuccess=()=>r(q.result);q.onerror=()=>r(null)}catch{r(null)}});
@@ -38,4 +41,4 @@ const FX={tap:()=>tone(520,0,.09,.1,'triangle',700),hop:()=>tone(300,0,.22,.14,'
 export const fx=n=>{if(ac&&state.sfx)try{FX[n]()}catch{}};
 /* ---- Spieluhr: ruhige Pentatonik, spielt nur, wenn die Seite sichtbar ist ---- */
 const SONG=[0,2,4,2,3,1,2,null,4,5,3,4,2,1,0,null,2,3,5,4,3,2,1,null,0,1,3,2,1,2,0,null],SCALE=[392,440,523,587,659,784],BASS=[131,110,147,98];let next=0,step=0;
-function music(){if(!ac||ac.state!=='running'||document.hidden||!state.music){next=0;return}musicGain.gain.value=1;if(!next||next<ac.currentTime)next=ac.currentTime+.1;while(next<ac.currentTime+.9){const t=next-ac.currentTime,n=SONG[step%32];if(n!=null)tone(SCALE[n],t,1.1,.022,'sine',SCALE[n],musicGain);if(step%8===0)tone(BASS[step/8%4],t,2.6,.03,'sine',BASS[step/8%4],musicGain);step++;next+=.42}}
+function music(){if(!ac||ac.state!=='running'||document.hidden||!state.music){next=0;return}musicGain.gain.value=mute?0:1;if(!next||next<ac.currentTime)next=ac.currentTime+.1;while(next<ac.currentTime+.9){const t=next-ac.currentTime,n=SONG[step%32];if(n!=null)tone(SCALE[n],t,1.1,.022,'sine',SCALE[n],musicGain);if(step%8===0)tone(BASS[step/8%4],t,2.6,.03,'sine',BASS[step/8%4],musicGain);step++;next+=.42}}

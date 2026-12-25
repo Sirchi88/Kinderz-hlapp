@@ -47,6 +47,7 @@ const FOOD={erdbeere:m('#f58fa0','50,28 22,34 26,62 50,92')+m(G,'50,28 26,24 40,
 export const food=k=>`<svg viewBox="0 0 100 100" aria-hidden="true">${FOOD[k]}</svg>`;
 const ln=d=>`<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 export const icon={
+hop:'<svg class="ic" viewBox="0 0 48 48" fill="none" stroke="#4a3b5c" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 34C10 8 34 6 39 28M29 24l10 6 6-10"/><path d="M4 42h12M32 42h12" stroke="#ff9fb2"/></svg>',
 home:ln('<path d="M3 11 12 4l9 7M6 9.5V20h12V9.5"/>'),ear:ln('<path d="M4 9v6h4l5 4V5L8 9zM16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/>'),
 gear:ln('<circle cx="12" cy="12" r="3.2"/><path d="M12 2.8v3M12 18.2v3M2.8 12h3M18.2 12h3M5.5 5.5l2.1 2.1M16.4 16.4l2.1 2.1M18.5 5.5l-2.1 2.1M7.6 16.4l-2.1 2.1"/>'),
 check:ln('<path d="m4 13 5.5 5.5L20 7"/>'),close:ln('<path d="M5 5l14 14M19 5 5 19"/>'),eye:ln('<path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="2.8"/>'),

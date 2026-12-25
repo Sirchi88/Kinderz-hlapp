@@ -1,5 +1,5 @@
 // 3D-Bühne: Wolkenreich, Kamera, Lumi, Würfel, Futter
-import{T,PI,V,rnd,PASTEL,PAPER,canvasTex,hull,refold,mesh,put,grp,cyl,star,digit,tree,rockIsland,puff,rainbow,crane,makeLumi}from'./paper.js';
+import{T,PI,V,rnd,PASTEL,PAPER,canvasTex,hull,refold,mesh,put,grp,cyl,star,tree,rockIsland,puff,rainbow,crane,makeLumi}from'./paper.js';
 import{pips}from'./art.js';
 export{V};
 const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -18,11 +18,16 @@ const stage=grp(put(rockIsland(3.3,'#bfe8c4'),.3,0,0));S.add(stage);
 for(const[c,x,z,k]of[['#ffc3d0',-2.1,-1.5,1.25],['#a9dfc4',-1.2,-2,.95],['#ffd3a8',2.6,-1.5,1.15],['#d3c3f0',1.8,-1.95,.85]])stage.add(put(tree(c,k),x,0,z));
 for(let i=0;i<9;i++){const x=[-2.5,-2.1,-.9,.3,1.1,2.9,3.1,-.3,.8][i],z=[.7,1.3,1.9,2.15,2,.9,.2,-1.7,-1.4][i],f=grp(put(mesh(cyl(.02,.025,.2,4),'#9fd3a8',{line:.01}),0,.1),put(mesh(refold(new T.ConeGeometry(.11,.12,6)),PASTEL[i%6]),0,.24));f.children[1].rotation.x=PI;stage.add(put(f,x,.02,z,1.1))}
 for(const[x,z,k]of[[2.95,-.35,1],[3.2,-.1,.7]])stage.add(put(grp(put(mesh(cyl(.09,.12,.26),'#fff6ee'),0,.13),put(mesh(refold(new T.ConeGeometry(.28,.26,7)),'#ffb0be'),0,.36)),x,.02,z,k));
-/* Zahlenpfad */
-const path=grp(),steps=[];S.add(path);
-for(let i=0;i<=10;i++){const p=V(-5.6+i*1.14,.09*i,Math.sin(i*.78)*1.05+.4),g=grp();g.position.copy(p);if(i===0)path.add(put(rockIsland(1.35,'#bfe8c4'),p.x-.35,p.y,p.z),put(tree('#ffc3d0',.95),p.x-1.2,p.y,p.z-.45));else{if(i<10){const c=puff(.66,['#fff','#ffeef1','#fff6e2','#eefaf0','#ecf7fd','#f4effc'][i%6]);c.position.y=-.36;g.add(c)}else path.add(put(rockIsland(1.5,'#bfe8c4'),p.x+.3,p.y,p.z),put(tree('#a9dfc4',1.15),p.x+1.2,p.y,p.z-.5),put(tree('#ffd3a8',.8),p.x+.7,p.y,p.z-.95));
- if(i){const sign=grp(),d=digit(i,.68,PASTEL[(i-1)%6]),back=mesh(cyl(.37,.37,.05,8),'#fffdf8');back.rotation.x=PI/2;back.position.z=-.05;sign.add(back,d);sign.position.set(0,i<10?-.36:-.3,i<10?.62:1.32);sign.rotation.x=-.22;g.add(sign);g.userData.sign=sign}
- const hit=new T.Mesh(new T.SphereGeometry(.62),new T.MeshBasicMaterial({visible:false}));hit.position.set(0,-.15,.35);hit.userData.step=i;g.add(hit);g.userData.hit=hit}path.add(g);steps.push({g,p})}
+/* Spielfeld: 30 Wolken in drei Reihen, die nach hinten ansteigen. Bewusst ohne Zahlen,
+   weil Lumi beim Hüpfen die Hüpfer zählt und nicht die Felder. */
+const path=grp(),steps=[],JUMP={5:11,14:19,22:26},STARS=[8,17,25],LAST=30;S.add(path);
+for(let i=0;i<=LAST;i++){const r=Math.floor(Math.max(0,i-1)/10),c=(i-1)%10,p=i?V((r%2?-1:1)*(-6.75+c*1.5),r*1.05-1.1,2.5-r*2.7+Math.sin(c*1.1+r)*.38):V(-8.5,-1.1,2.3),g=grp();g.position.copy(p);
+ if(i===0)path.add(put(rockIsland(1.25,'#bfe8c4'),p.x-.2,p.y,p.z),put(tree('#ffc3d0',.95),p.x-.9,p.y,p.z-.5));
+ else if(i===LAST)path.add(put(rockIsland(1.5,'#bfe8c4'),p.x+.5,p.y,p.z),put(tree('#a9dfc4',1.15),p.x+1.4,p.y,p.z-.5),put(tree('#ffd3a8',.8),p.x+.8,p.y,p.z-.95));
+ else{const cl=puff(.74,PASTEL[i%6]);cl.position.y=-.4;g.add(cl);
+  const m=JUMP[i]?put(rainbow(4.6,.4),0,-.16,.5,.13):STARS.includes(i)?put(mesh(star(.3),'#ffd45e'),0,.12,.6):null;if(m){m.traverse(q=>{q.castShadow=false});g.add(m)}}
+ path.add(g);steps.push({g,p})}
+const trail=new T.InstancedMesh(new T.IcosahedronGeometry(.075,0),new T.MeshLambertMaterial({color:'#fffdf8',emissive:'#fff',emissiveIntensity:.35}),LAST*2),mat4=new T.Matrix4();for(let i=0;i<LAST;i++)for(const k of[0,1]){const q=steps[i].p.clone().lerp(steps[i+1].p,.43+k*.14);trail.setMatrixAt(i*2+k,mat4.makeTranslation(q.x,q.y+.05,q.z+.1))}path.add(trail);
 /* Figuren */
 const actor=c=>{const a=makeLumi(c);a.size=1;a.home=V(0,0,0);a.sleep=0;S.add(a.g);a.g.rotation.y=a.turn;return a};
 const lumi=actor('lumi'),pal=actor('freundin');pal.g.visible=false;
@@ -65,21 +70,21 @@ const squash=(a,q)=>a.g.scale.set(a.size/Math.sqrt(q),a.size*q,a.size/Math.sqrt(
 const jump=(a,to,h=.95,d=.5)=>{const from=a.g.position.clone();a.busy=1;return tween(d,u=>{const b=typeof to==='function'?to():to;a.g.position.lerpVectors(from,b,u);a.g.position.y+=Math.sin(u*PI)*h;squash(a,u<.12?1-u*1.3:u>.88?1-(1-u)*1.3:1.06);a.legs.forEach((l,j)=>l.rotation.z=(j<2?1:-1)*Math.sin(u*PI)*.75)}).then(()=>{a.home=to;a.busy=0})};
 const joy=async(a,spin)=>{const p=(typeof a.home==='function'?a.home():a.home).clone(),r=a.turn;a.g.position.copy(p);a.g.scale.setScalar(a.size);a.busy=1;await tween(spin?1.3:.8,u=>{a.g.position.y=p.y+Math.abs(Math.sin(u*PI*2))*.5;if(spin)a.g.rotation.y=r+ease(u)*2*PI});a.g.rotation.y=r;a.busy=0};
 /* ---- Kamera: jede Szene nennt Mittelpunkt und benötigte Breite/Höhe ---- */
-const SHOT={start:{l:[0,1.05,0,9.5,6.4],p:[0,.2,0,5,10]},home:{l:[1.55,.95,0,9.2,5.7],p:[-1,-.6,0,4.6,9.4]},blitz:{l:[.15,.55,0,7.6,5.5],p:[.15,.1,0,5.2,8.5]},feed:{l:[.5,.85,.3,7.8,5.6],p:[.55,0,.3,5.9,8.5]},hop:{l:[0,.55,0,15.8,6.6],p:[0,.2,0,8,9]},finger:{l:[.2,.6,0,7.6,5.5],p:[.2,.1,0,5.2,8.5]},hear:{l:[.35,.85,0,7.8,5],p:[.25,.6,0,5.3,8]},trace:{l:[2.2,.9,0,9.4,5.6],p:[-1.1,-.95,0,4.6,10]}};
-let shot='start',look=V(0,1,0),dist=16;const goal=()=>{const tall=innerWidth<innerHeight*1.1,s=SHOT[shot][tall?'p':'l'],k=Math.tan(cam.fov*PI/360),d=Math.max(s[3]/2/(k*cam.aspect),s[4]/2/k),v=V(s[0],s[1],s[2]);if(shot==='hop'&&tall)v.x=Math.max(-2.6,Math.min(2.6,(world.focus||lumi).g.position.x+2.4));return[v,d]};
-const cut=n=>{shot=n;[look,dist]=goal();const h=n==='hop';path.visible=h;stage.visible=!h;kitchen.visible=n==='feed';sun.target.position.set(0,0,0);if(n!=='blitz'&&!h)dice.forEach(d=>d.g.visible=false);covers.forEach(c=>c.visible=false);disc.visible=false;hands.forEach(h=>h.g.visible=false)};
+const SHOT={start:{l:[0,1.05,0,9.5,6.4],p:[0,.2,0,5,10]},home:{l:[1.55,.95,0,9.2,5.7],p:[-1,-.6,0,4.6,9.4]},blitz:{l:[.15,.55,0,7.6,5.5],p:[.15,.1,0,5.2,8.5]},feed:{l:[.5,.85,.3,7.8,5.6],p:[.55,0,.3,5.9,8.5]},board:{l:[0,-.2,0,19,10],p:[0,0,0,17,12]},hop:{l:[0,0,0,10.4,6.2],p:[0,0,0,6.4,9]},finger:{l:[.2,.6,0,7.6,5.5],p:[.2,.1,0,5.2,8.5]},hear:{l:[.35,.85,0,7.8,5],p:[.25,.6,0,5.3,8]},trace:{l:[2.2,.9,0,9.4,5.6],p:[-1.1,-.95,0,4.6,10]}};
+let shot='start',look=V(0,1,0),dist=16;const goal=()=>{const tall=innerWidth<innerHeight*1.1,s=SHOT[shot][tall?'p':'l'],k=Math.tan(cam.fov*PI/360),d=Math.max(s[3]/2/(k*cam.aspect),s[4]/2/k),v=V(s[0],s[1],s[2]);if(shot==='hop'){const a=world.focus||lumi,q=a.home,f=a.fly?a.g.position:typeof q==='function'?q():q,m=tall?6.2:4.6;v.set(Math.max(-m,Math.min(m,f.x+.6)),f.y+(tall?-.6:.05),f.z)}return[v,d]};
+const cut=n=>{shot=n;[look,dist]=goal();const h=n==='hop'||n==='board';path.visible=h;stage.visible=!h;kitchen.visible=n==='feed';sun.target.position.set(0,0,0);if(n!=='blitz'&&!h)dice.forEach(d=>d.g.visible=false);covers.forEach(c=>c.visible=false);disc.visible=false;hands.forEach(h=>h.g.visible=false)};
 /* ---- Antippen ---- */
 const ray=new T.Raycaster();let onTap=null;R.domElement.addEventListener('pointerdown',e=>{if(!onTap)return;ray.setFromCamera({x:e.clientX/innerWidth*2-1,y:1-e.clientY/innerHeight*2},cam);const list=onTap.targets(),hit=ray.intersectObjects(list,true)[0];if(hit){let o=hit.object;while(o&&!list.includes(o))o=o.parent;onTap.fn(o,e)}else onTap.miss?.()});
 const screen=v=>{const q=v.clone().project(cam);return[(q.x+1)/2*innerWidth,(1-q.y)/2*innerHeight]};
 const size=()=>{R.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.updateProjectionMatrix();[look,dist]=goal()};addEventListener('resize',size);
-let prev=0,clock=0;const frame=now=>{requestAnimationFrame(frame);const dt=Math.min(.05,(now-prev)/1000);prev=now;clock+=dt;const t=calm?0:clock;
+let prev=0,clock=0,tiltNow=.2;const frame=now=>{requestAnimationFrame(frame);const dt=Math.min(.05,(now-prev)/1000);prev=now;clock+=dt;const t=calm?0:clock;
  for(const q of[...tweens]){q.t+=dt;const u=Math.min(1,q.t/q.d);q.f(u);if(u===1){tweens.delete(q);q.r()}}
- tick.forEach(f=>f(t));steps.forEach((s,i)=>s.g.position.y=s.p.y+(i&&i<10?Math.sin(t*1.2+i)*.045:0));
+ tick.forEach(f=>f(t));steps.forEach((s,i)=>s.g.position.y=s.p.y+(i&&i<LAST?Math.sin(t*1.2+i)*.045:0));
  for(const a of[lumi,pal]){if(!a.busy){a.g.position.copy(typeof a.home==='function'?a.home():a.home);a.g.scale.set(a.size,a.size*(1+Math.sin(t*2.4)*.012),a.size);a.legs.forEach(l=>l.rotation.z*=.8)}const z=a.sleep;a.H.rotation.z=(z?-.75:0)+Math.sin(t*(z?1:1.5))*.06;a.H.rotation.y=z?-.3:-.18+Math.sin(t*.7)*.16;a.tail.rotation.y=Math.sin(t*(z?.8:2.2))*.3;const b=z||(clock+(a===pal?1.3:0))%4.2<.13;a.eyes.forEach(e=>e.scale.y=b?.12:1)}
  for(let i=bits.length;i--;){const m=bits[i];m.userData.v.y-=dt*7;m.position.addScaledVector(m.userData.v,dt);m.rotation.x+=dt*5;m.rotation.y+=dt*4;if(m.position.y<-7){S.remove(m);m.geometry.dispose();m.material.dispose();bits.splice(i,1)}}
- const[g,d]=goal();look.lerp(g,.07);dist+=(d-dist)*.07;const e=shot==='feed'?.34:.2;cam.position.set(look.x,look.y+Math.sin(e)*dist,look.z+Math.cos(e)*dist);cam.lookAt(look);cam.updateMatrixWorld();
+ const[g,d]=goal();look.lerp(g,.07);dist+=(d-dist)*.07;const want=shot==='feed'?.34:path.visible?.52:.2;tiltNow+=(want-tiltNow)*(path.visible?.07:1);const e=tiltNow;cam.position.set(look.x,look.y+Math.sin(e)*dist,look.z+Math.cos(e)*dist);cam.lookAt(look);cam.updateMatrixWorld();
  if(shot==='hop'&&dice[0].g.visible){const r=document.getElementById('roll')?.getBoundingClientRect();if(r){const px=2*5*Math.tan(cam.fov*PI/360)/innerHeight,s=Math.min(r.height*.62,92),q=dice[0];q.g.position.set((r.left+r.width/2-innerWidth/2)*px,(innerHeight/2-r.top-r.height/2)*px,-5).applyMatrix4(cam.matrixWorld);q.g.quaternion.copy(cam.quaternion);q.g.scale.setScalar(s*px)}}
  world.onFrame?.(dt);R.render(S,cam)};
 size();requestAnimationFrame(frame);
-Object.assign(world,{S,lumi,pal,dice,hands,disc,covers,steps,basket,slot,FOOD,tween,ease,jump,joy,confetti,cut,screen,setTap:o=>onTap=o,clear:()=>{tweens.clear();onTap=null;for(const a of[lumi,pal]){a.busy=0;a.g.rotation.y=a.turn;a.legs.forEach(l=>l.rotation.z=0)}dice.forEach(d=>{d.g.visible=false;d.g.scale.setScalar(1);d.g.quaternion.identity();d.box.castShadow=true;d.face(d.value);d.hi(0)});disc.visible=false;hands.forEach(h=>{h.hi(-1);h.g.visible=false});steps.forEach(s=>s.g.userData.sign?.scale.setScalar(1))},cam});
+Object.assign(world,{S,lumi,pal,dice,hands,disc,covers,steps,JUMP,STARS,LAST,basket,slot,FOOD,tween,ease,jump,joy,confetti,cut,screen,setTap:o=>onTap=o,clear:()=>{tweens.clear();onTap=null;for(const a of[lumi,pal]){a.busy=0;a.g.rotation.y=a.turn;a.legs.forEach(l=>l.rotation.z=0)}dice.forEach(d=>{d.g.visible=false;d.g.scale.setScalar(1);d.g.quaternion.identity();d.box.castShadow=true;d.face(d.value);d.hi(0)});disc.visible=false;hands.forEach(h=>{h.hi(-1);h.g.visible=false})},cam});
 };

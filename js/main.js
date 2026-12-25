@@ -3,12 +3,13 @@ import{initWorld,world as w,V}from'./world.js';
 import*as games from'./games.js';
 import{state,save,playTick,tired,esc,kidId}from'./store.js';
 import{STICKERS,art,cards,icon,nameOf}from'./art.js';
-import{say,hush,fx,unlock,ready,syncNames}from'./sound.js';
+import{say,hush,fx,unlock,ready,syncNames,audio,quiet}from'./sound.js';
+import{listen,stopListening,features,judge,model,earReady}from'./ear.js';
 import{openParent}from'./parent.js';
 const $=q=>document.querySelector(q),ui=$('#ui'),NAMES={blitz:'Würfel-Blitz',finger:'Fingerzahlen',hear:'Hör mal!',feed:'Fütter Lumi',hop:'Hüpfpfad',trace:'Zahlen malen'};
-let gen=0,kid=null,bubbleAt=null,touched=0;
+let micOff=false,gen=0,kid=null,bubbleAt=null,touched=0;
 const live=p=>{const my=gen;return new Promise((r,j)=>p.then(v=>my===gen&&r(v),e=>my===gen&&j(e)))};
-const reset=()=>{gen++;hush();w.clear();bubbleAt=null;w.pal.g.visible=false;w.lumi.sleep=0;w.lumi.g.visible=true;w.focus=null;ui.onclick=null;num()};
+const reset=()=>{gen++;hush();stopListening();quiet(false);w.clear();bubbleAt=null;w.pal.g.visible=false;w.lumi.sleep=0;w.lumi.g.visible=true;w.focus=null;ui.onclick=null;num()};
 const num=n=>{const e=$('#num');e.textContent=n??'';e.classList.remove('go');if(n!=null){void e.offsetWidth;e.classList.add('go')}};
 const on=(q,f)=>ui.querySelectorAll(q).forEach(b=>b.onclick=()=>{fx('tap');f(b.dataset)});
 const gate=()=>`<button class="rb gate" aria-label="Elternbereich, zwei Sekunden gedrückt halten"><i></i>${icon.gear}<span>Eltern: halten</span></button>`;
@@ -36,14 +37,19 @@ const play=async name=>{reset();const my=gen,total=games.ROUNDS[name];let done=0
  const g={k:kid,other:state.kids.find(k=>k!==kid),trash:[],live,hush,num,
   say:(...a)=>live(say(...a)),wait:s=>live(new Promise(r=>setTimeout(r,s*1000))),repeat:r=>rep=r,
   bottom:h=>bot.innerHTML=h,lock:()=>bot.querySelectorAll('button').forEach(b=>b.disabled=true),
-  step:()=>{done++;prog();bot.innerHTML=''},panel:h=>{panel.innerHTML=h;return panel},
+  step:keep=>{done++;prog();if(!keep)bot.innerHTML=''},panel:h=>{panel.innerHTML=h;return panel},
   tap:(list,any)=>live(new Promise(r=>{const ok=o=>{w.setTap(null);r(o)};w.setTap({targets:()=>list,fn:ok,miss:any?ok:null})})),
   listen:(targets,fn)=>w.setTap({targets,fn}),deaf:()=>w.setTap(null),
   choose:(opts,extra)=>live(new Promise(r=>{const all=[...opts,...(extra?[extra]:[])];bot.innerHTML=all.map((o,i)=>`<button class="${o===extra?'rb':'ans'}" data-i="${i}" aria-label="${o.label}" ${o.off?'disabled':''}>${o.html}</button>`).join('');on('#bot button',d=>r(all[d.i].v))})),
   button:(html,label)=>live(new Promise(r=>{bot.innerHTML=`<button class="ok" aria-label="${label}">${html}</button>`;on('#bot button',()=>r())})),
   roll:()=>live(new Promise(r=>{bot.innerHTML='<button id="roll" aria-label="Würfeln"></button>';$('#roll').onclick=()=>{$('#roll').disabled=true;r()}})),
   ask:(id,opts)=>{w.cut('home');w.lumi.size=1.2;w.lumi.home=V(-1.35,.04,.4);rep=[id];say(id);panel.innerHTML=`<div class="pick">${opts.map((o,i)=>`<button data-i="${i}" aria-label="${o.label}">${o.html}</button>`).join('')}</div>`;return live(new Promise(r=>on('.pick button',d=>{panel.innerHTML='';r(opts[d.i].v)})))},
-  players:()=>{},turnOf:k=>{panel.innerHTML=`<div class="turn">${art(k.animal)}${k.name?`<b>${esc(k.name)}</b>`:''}</div>`},
+  /* hört das Kind g.k eine Zahl sagen? Nur, wenn sie vorher vorgesprochen wurde */
+  canSay:n=>{const m=model(state.kids.indexOf(g.k));return!micOff&&g.k.say&&m[n]?.length>0&&Object.keys(m).filter(i=>+i<=g.k.max).length>1},
+  hear:async(n,head='')=>{const k=g.k,m=model(state.kids.indexOf(k));bot.innerHTML=head+`<div class="mic" role="status" aria-label="Lumi hört zu"><i></i>${icon.mic}</div>`;const ring=bot.querySelector('.mic i');quiet(true);
+   const x=await live(listen(audio(),v=>ring.style.transform=`scale(${1+v*.55})`).catch(e=>{console.warn('Mikrofon:',e?.name);micOff=true;return false}));quiet(false);if(x===false)return{off:true};bot.querySelector('.mic')?.classList.add('done');return x?judge(m,features(x,audio().sampleRate),n,k.max):{ok:false,n:null}},
+  taps:(head,fn)=>live(new Promise(r=>{let c=0;bot.innerHTML=head+`<button class="ok hopb" aria-label="Hüpfer">${icon.hop}</button><div class="taps" aria-live="polite"></div><button class="ok" id="log" aria-label="Fertig" disabled>${icon.check}</button>`;const t=bot.querySelector('.taps');bot.querySelector('.hopb').onclick=()=>{if(c>=10)return;c++;t.innerHTML='<i></i>'.repeat(c);$('#log').disabled=false;fn(c)};$('#log').onclick=()=>{fx('tap');g.lock();r(c)}})),
+  turnOf:k=>{panel.innerHTML=`<div class="turn">${art(k.animal)}${k.name?`<b>${esc(k.name)}</b>`:''}</div>`},
   bubble:(h,at)=>{bub.hidden=!h;bub.innerHTML=h||'';bubbleAt=h?at:null}};
  if(name!=='hop')await g.say(name);if(my!==gen)return;
  try{await games[name](g)}catch(e){console.error(e);if(my===gen)return home()}
@@ -54,10 +60,10 @@ const reward=name=>{reset();w.cut('start');w.lumi.size=1.12;w.lumi.home=V(-2,.04
  on('.win button',d=>d.a==='home'||tired(kid)?home():d.a==='album'?album():play(name))};
 
 addEventListener('pointerdown',()=>{unlock();touched=Date.now()},true);addEventListener('touchend',unlock,true);addEventListener('keydown',()=>{unlock();touched=Date.now()},true);
-document.addEventListener('visibilitychange',()=>{if(document.hidden)hush()});document.addEventListener('gesturestart',e=>e.preventDefault());
+document.addEventListener('visibilitychange',()=>{if(document.hidden){hush();stopListening()}});document.addEventListener('gesturestart',e=>e.preventDefault());
 setInterval(()=>{if(kid&&!document.hidden&&Date.now()-touched<6e4&&!tired(kid)&&!$('.parent'))playTick(kid,5)},5000);
 try{
- await Promise.race([Promise.all([document.fonts.load('800 60px "Baloo 2"','1'),ready]),new Promise(r=>setTimeout(r,2500))]).catch(()=>{});
+ await Promise.race([Promise.all([document.fonts.load('800 60px "Baloo 2"','1'),ready,earReady]),new Promise(r=>setTimeout(r,2500))]).catch(()=>{});
  initWorld();w.onFrame=()=>{if(bubbleAt){const b=$('#bubble'),[x,y]=bubbleAt();if(b)b.style.transform=`translate(${Math.max(8,Math.min(innerWidth-b.offsetWidth-8,x))}px,${Math.max(72,y-b.offsetHeight/2)}px)`}};
  $('#load').remove();start();window.lumiApp={w,state,home:()=>home()};
 }catch(e){console.error(e);$('#load').textContent='Lumi konnte nicht starten. Bitte einmal neu laden.'}
