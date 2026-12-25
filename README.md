@@ -11,7 +11,7 @@ Läuft als Web-App im Browser, gedacht für iPad und iPhone im Querformat. Kein 
 | Fingerzahlen | Finger erkennen, Ziffer antippen, Ziffer malen |
 | Hör mal! | Gesprochene Zahl auf dem Würfel finden (1 bis 6), Malen danach wahlweise |
 | Fütter Lumi | Eine Menge genau abzählen |
-| Hüpfpfad | Weiterzählen auf dem Zahlenpfad 1 bis 10, allein oder zu zweit |
+| Hüpfpfad | Würfelzahl sagen und Hüpfer abzählen auf einem Spielfeld mit 30 Wolken, allein oder zu zweit |
 | Zahlen malen | Ziffern mit dem Finger nachfahren |
 
 Geplant: Zahlen-Verstecken, Paare finden, Zahlenzug, Kaufladen. Später Buchstaben.
