@@ -8,6 +8,8 @@ Läuft als Web-App im Browser, gedacht für iPad und iPhone im Querformat. Kein 
 | Spiel | Übt |
 |---|---|
 | Würfel-Blitz | Würfelbilder auf einen Blick erkennen |
+| Fingerzahlen | Finger erkennen, Ziffer antippen, Ziffer malen |
+| Hör mal! | Gesprochene Zahl auf dem Würfel finden (1 bis 6), Malen danach wahlweise |
 | Fütter Lumi | Eine Menge genau abzählen |
 | Hüpfpfad | Weiterzählen auf dem Zahlenpfad 1 bis 10, allein oder zu zweit |
 | Zahlen malen | Ziffern mit dem Finger nachfahren |
@@ -23,7 +25,7 @@ Die App braucht einen Webserver, ein Doppelklick auf `index.html` reicht nicht:
 ## Aufbau
 
 - `js/main.js`: Ablauf, Start, Auswahl, Sticker, Spielzeit
-- `js/games.js`: die vier Spiele
+- `js/games.js`: die sechs Spiele
 - `js/world.js`: 3D-Bühne, Kamera, Würfel, Futter
 - `js/paper.js`: Faltformen, Lumi, Landschaft
 - `js/art.js`: Tiere, Sticker und Symbole als SVG

@@ -1,7 +1,7 @@
 // Spielstand: bleibt nur auf diesem Gerät (localStorage)
 const KEY='lumi.v1';
-const kid=(animal,max,show,flash)=>({animal,max,show,flash,limit:15,used:0,last:0,stickers:[],log:{}});
-const fresh=()=>({music:true,sfx:true,kids:[kid('hase',3,'augen',3),kid('fuchs',6,'ziffer',1.5)]});
+const kid=(animal,max,show,flash,draw)=>({animal,max,show,flash,draw,limit:15,used:0,last:0,stickers:[],log:{}});
+const fresh=()=>({music:true,sfx:true,kids:[kid('hase',3,'augen',3,false),kid('fuchs',6,'ziffer',1.5,true)]});
 let data=fresh();
 try{const d=JSON.parse(localStorage.getItem(KEY));if(d?.kids?.length===2){const f=fresh();data={...f,...d,kids:d.kids.map((k,i)=>({...f.kids[i],...k}))}}}catch{}
 export const state=data;

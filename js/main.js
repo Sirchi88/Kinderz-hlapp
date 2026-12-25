@@ -5,7 +5,7 @@ import{state,save,playTick,tired,wake}from'./store.js';
 import{STICKERS,art,cards,icon,nameOf}from'./art.js';
 import{say,hush,fx,unlock,ready}from'./sound.js';
 import{openParent}from'./parent.js';
-const $=q=>document.querySelector(q),ui=$('#ui'),NAMES={blitz:'Würfel-Blitz',feed:'Fütter Lumi',hop:'Hüpfpfad',trace:'Zahlen malen'};
+const $=q=>document.querySelector(q),ui=$('#ui'),NAMES={blitz:'Würfel-Blitz',finger:'Fingerzahlen',hear:'Hör mal!',feed:'Fütter Lumi',hop:'Hüpfpfad',trace:'Zahlen malen'};
 let gen=0,kid=null,bubbleAt=null,touched=0;
 const live=p=>{const my=gen;return new Promise((r,j)=>p.then(v=>my===gen&&r(v),e=>my===gen&&j(e)))};
 const reset=()=>{gen++;hush();w.clear();bubbleAt=null;w.pal.g.visible=false;w.lumi.sleep=0;w.lumi.g.visible=true;w.focus=null;ui.onclick=null;num()};

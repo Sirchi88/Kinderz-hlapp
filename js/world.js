@@ -33,7 +33,19 @@ const makeDie=()=>{const tex={},box=new T.Mesh(new T.BoxGeometry(1,1,1),[2,5,3,4
  /* liegt der Würfel still, hat nur die gewürfelte Seite Augen: sonst zählen Kinder die Nachbarseiten mit */
  const o={g,box,tilt,value:5,face:n=>{o.value=n;box.rotation.set(...FACE[n],0)},hi:k=>paint(k),
  roll:(n,h=.8)=>{const a=box.rotation.clone(),[x,y]=FACE[n],y0=g.position.y;paint(0,true);o.value=n;return tween(1.05,u=>{const e=1-(1-u)**3;box.rotation.set(a.x*(1-e)+(x+4*PI)*e,a.y*(1-e)+(y+2*PI)*e,0);if(h)g.position.y=y0+Math.sin(Math.min(1,u*1.2)*PI)*h}).then(()=>{g.position.y=y0;o.face(n);paint(0)})}};return o};
-const dice=[makeDie(),makeDie()];
+const dice=[1,2,3,4].map(makeDie);
+/* Papierhand: Handfläche zum Kind, eingeklappte Finger liegen vor der Handfläche */
+const SKIN='#ffd3b6',makeHand=side=>{const g=grp(),fs=[],seg=(w,h,t)=>mesh(hull([[-w,0,t],[w,0,t],[-w*.86,h,t*.86],[w*.86,h,t*.86]]),SKIN,{line:.8}),tip=(w,h,t)=>mesh(hull([[-w,0,t],[w,0,t],[-w*.86,h*.72,t*.8],[w*.86,h*.72,t*.8],[-w*.4,h,t*.45],[w*.4,h,t*.45]]),SKIN,{line:.8});
+ g.add(mesh(hull([[-.46,0,.15],[.46,0,.15],[-.58,.55,.18],[.6,.5,.18],[-.54,1.02,.15],[.5,1.06,.15]]),SKIN,{line:.8}),put(mesh(cyl(.5,.58,.34,8),side>0?'#d3c3f0':'#b4def2'),0,-.14),put(puff(.62),0,-.42,.05));g.children[1].scale.z=.62;
+ for(const[x,y,h,rz]of[[-.41,1,.36,.12],[-.14,1.04,.45,.04],[.13,1.05,.42,-.04],[.4,1.02,.33,-.13]].reverse()){const f=grp(seg(.125,h,.12)),j=grp(tip(.11,h*.98,.105));j.position.y=h;f.add(j);f.position.set(x,y,0);f.userData={set:u=>{f.rotation.set(1.62*(1-u),0,rz*u);j.rotation.x=1.5*(1-u);f.position.z=.04*(1-u)}};g.add(f);fs.push(f)}
+ const t=grp(seg(.15,.42,.13)),tj=grp(tip(.13,.42,.115));tj.position.y=.42;t.add(tj);t.userData={set:u=>{t.position.set(.5-.12*(1-u),.32+.02*(1-u),.36*(1-u));t.rotation.z=-.72*u+1.05*(1-u);tj.rotation.z=.22*u+.25*(1-u)}};g.add(t);fs.unshift(t);
+ const o=grp(g);g.scale.x=side;S.add(o);o.visible=false;const now=[0,0,0,0,0];fs.forEach(f=>f.userData.set(0));
+ const api={g:o,fingers:fs,up:[],/* wie man hierzulande zählt: der Daumen ist die Eins, die Vier geht ohne Daumen */
+ show:(n,d=.45)=>{const w=n===4?[0,1,1,1,1]:[0,1,2,3,4].map(i=>i<n?1:0),a=now.slice();api.up=[0,1,2,3,4].filter(i=>w[i]);return tween(d,u=>fs.forEach((f,i)=>f.userData.set(now[i]=a[i]+(w[i]-a[i])*ease(u))))},
+ hi:i=>fs.forEach((f,k)=>f.traverse(m=>{if(m.isMesh){m.material.color.set(k===i?'#ff8fa6':SKIN);m.material.emissive.set(k===i?'#ff8fa6':SKIN)}}))};return api};
+const hands=[makeHand(1),makeHand(-1)];
+/* heller Papierkreis, damit sich die Finger vom Regenbogen abheben */
+const disc=mesh(refold(new T.CylinderGeometry(1.5,1.5,.06,20).rotateX(PI/2),0),'#fffdf8',{line:.01,ns:1});disc.visible=false;S.add(disc);
 /* Versteck-Wolken */
 const covers=[0,1].map(()=>{const c=puff(1.25,'#fff');c.visible=false;S.add(c);return c});
 /* Futter, Korb und Teller mit Fünferreihen */
@@ -53,9 +65,9 @@ const squash=(a,q)=>a.g.scale.set(a.size/Math.sqrt(q),a.size*q,a.size/Math.sqrt(
 const jump=(a,to,h=.95,d=.5)=>{const from=a.g.position.clone();a.busy=1;return tween(d,u=>{const b=typeof to==='function'?to():to;a.g.position.lerpVectors(from,b,u);a.g.position.y+=Math.sin(u*PI)*h;squash(a,u<.12?1-u*1.3:u>.88?1-(1-u)*1.3:1.06);a.legs.forEach((l,j)=>l.rotation.z=(j<2?1:-1)*Math.sin(u*PI)*.75)}).then(()=>{a.home=to;a.busy=0})};
 const joy=async(a,spin)=>{const p=(typeof a.home==='function'?a.home():a.home).clone(),r=a.turn;a.g.position.copy(p);a.g.scale.setScalar(a.size);a.busy=1;await tween(spin?1.3:.8,u=>{a.g.position.y=p.y+Math.abs(Math.sin(u*PI*2))*.5;if(spin)a.g.rotation.y=r+ease(u)*2*PI});a.g.rotation.y=r;a.busy=0};
 /* ---- Kamera: jede Szene nennt Mittelpunkt und benötigte Breite/Höhe ---- */
-const SHOT={start:{l:[0,1.05,0,9.5,6.4],p:[0,.2,0,5,10]},home:{l:[1.55,.95,0,9.2,5.7],p:[-1,-.6,0,4.6,9.4]},blitz:{l:[.15,.55,0,7.6,5.5],p:[.15,.1,0,5.2,8.5]},feed:{l:[.5,.85,.3,7.8,5.6],p:[.55,0,.3,5.9,8.5]},hop:{l:[0,.55,0,15.8,6.6],p:[0,.2,0,8,9]},trace:{l:[2.2,.9,0,9.4,5.6],p:[-1.1,-.95,0,4.6,10]}};
+const SHOT={start:{l:[0,1.05,0,9.5,6.4],p:[0,.2,0,5,10]},home:{l:[1.55,.95,0,9.2,5.7],p:[-1,-.6,0,4.6,9.4]},blitz:{l:[.15,.55,0,7.6,5.5],p:[.15,.1,0,5.2,8.5]},feed:{l:[.5,.85,.3,7.8,5.6],p:[.55,0,.3,5.9,8.5]},hop:{l:[0,.55,0,15.8,6.6],p:[0,.2,0,8,9]},finger:{l:[.2,.6,0,7.6,5.5],p:[.2,.1,0,5.2,8.5]},hear:{l:[.35,.85,0,7.8,5],p:[.25,.6,0,5.3,8]},trace:{l:[2.2,.9,0,9.4,5.6],p:[-1.1,-.95,0,4.6,10]}};
 let shot='start',look=V(0,1,0),dist=16;const goal=()=>{const tall=innerWidth<innerHeight*1.1,s=SHOT[shot][tall?'p':'l'],k=Math.tan(cam.fov*PI/360),d=Math.max(s[3]/2/(k*cam.aspect),s[4]/2/k),v=V(s[0],s[1],s[2]);if(shot==='hop'&&tall)v.x=Math.max(-2.6,Math.min(2.6,(world.focus||lumi).g.position.x+2.4));return[v,d]};
-const cut=n=>{shot=n;[look,dist]=goal();const h=n==='hop';path.visible=h;stage.visible=!h;kitchen.visible=n==='feed';sun.target.position.set(0,0,0);if(n!=='blitz'&&!h)dice.forEach(d=>d.g.visible=false);covers.forEach(c=>c.visible=false)};
+const cut=n=>{shot=n;[look,dist]=goal();const h=n==='hop';path.visible=h;stage.visible=!h;kitchen.visible=n==='feed';sun.target.position.set(0,0,0);if(n!=='blitz'&&!h)dice.forEach(d=>d.g.visible=false);covers.forEach(c=>c.visible=false);disc.visible=false;hands.forEach(h=>h.g.visible=false)};
 /* ---- Antippen ---- */
 const ray=new T.Raycaster();let onTap=null;R.domElement.addEventListener('pointerdown',e=>{if(!onTap)return;ray.setFromCamera({x:e.clientX/innerWidth*2-1,y:1-e.clientY/innerHeight*2},cam);const list=onTap.targets(),hit=ray.intersectObjects(list,true)[0];if(hit){let o=hit.object;while(o&&!list.includes(o))o=o.parent;onTap.fn(o,e)}else onTap.miss?.()});
 const screen=v=>{const q=v.clone().project(cam);return[(q.x+1)/2*innerWidth,(1-q.y)/2*innerHeight]};
@@ -69,5 +81,5 @@ let prev=0,clock=0;const frame=now=>{requestAnimationFrame(frame);const dt=Math.
  if(shot==='hop'&&dice[0].g.visible){const r=document.getElementById('roll')?.getBoundingClientRect();if(r){const px=2*5*Math.tan(cam.fov*PI/360)/innerHeight,s=Math.min(r.height*.62,92),q=dice[0];q.g.position.set((r.left+r.width/2-innerWidth/2)*px,(innerHeight/2-r.top-r.height/2)*px,-5).applyMatrix4(cam.matrixWorld);q.g.quaternion.copy(cam.quaternion);q.g.scale.setScalar(s*px)}}
  world.onFrame?.(dt);R.render(S,cam)};
 size();requestAnimationFrame(frame);
-Object.assign(world,{S,lumi,pal,dice,covers,steps,basket,slot,FOOD,tween,ease,jump,joy,confetti,cut,screen,setTap:o=>onTap=o,clear:()=>{tweens.clear();onTap=null;for(const a of[lumi,pal]){a.busy=0;a.g.rotation.y=a.turn;a.legs.forEach(l=>l.rotation.z=0)}dice.forEach(d=>{d.g.visible=false;d.g.scale.setScalar(1);d.g.quaternion.identity();d.box.castShadow=true;d.face(d.value);d.hi(0)});steps.forEach(s=>s.g.userData.sign?.scale.setScalar(1))},cam});
+Object.assign(world,{S,lumi,pal,dice,hands,disc,covers,steps,basket,slot,FOOD,tween,ease,jump,joy,confetti,cut,screen,setTap:o=>onTap=o,clear:()=>{tweens.clear();onTap=null;for(const a of[lumi,pal]){a.busy=0;a.g.rotation.y=a.turn;a.legs.forEach(l=>l.rotation.z=0)}dice.forEach(d=>{d.g.visible=false;d.g.scale.setScalar(1);d.g.quaternion.identity();d.box.castShadow=true;d.face(d.value);d.hi(0)});disc.visible=false;hands.forEach(h=>{h.hi(-1);h.g.visible=false});steps.forEach(s=>s.g.userData.sign?.scale.setScalar(1))},cam});
 };
