@@ -7,7 +7,7 @@ body{margin:0;overflow:hidden;position:fixed;inset:0;color:var(--ink);background
 canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
 #load{position:fixed;inset:0;display:grid;place-items:center;padding:16px;font-size:22px;text-align:center}
 #ui{position:fixed;inset:0;pointer-events:none}
-#ui button,.parent,.album,#pad{pointer-events:auto}
+#ui button,.parent,.album,#pad,.names{pointer-events:auto}
 button{font:inherit;color:inherit;border:0;background:var(--paper);cursor:pointer;touch-action:manipulation;transition:transform .12s}
 button:active:not(:disabled){transform:scale(.94)}
 button:focus-visible{outline:4px solid var(--ink);outline-offset:3px}
@@ -26,6 +26,11 @@ h1{font-weight:800;font-size:clamp(30px,6.4vh,52px);line-height:1.05;text-align:
 .who div{display:flex;gap:min(5vw,40px)}
 .who button{width:min(27vh,38vw,190px);aspect-ratio:1;border-radius:34px;padding:16px;box-shadow:var(--edge)}
 .who button:nth-child(1){background:var(--rose)}.who button:nth-child(2){background:var(--sun)}
+.who button{display:flex;flex-direction:column;align-items:center}.who button svg{flex:1;min-height:0}.who b,.turn b{font-weight:800;font-size:clamp(17px,3.4vh,26px);line-height:1.15;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+input{font:inherit;font-size:20px;color:inherit;background:#fff;border:3px solid #dccfe3;border-radius:14px;padding:6px 14px;min-height:50px;-webkit-user-select:text;user-select:text;outline:0}input:focus{border-color:var(--ink)}
+.names{position:absolute;left:50%;top:calc(var(--t) + 4px);transform:translateX(-50%);width:min(94vw,640px);background:var(--paper);border-radius:30px;padding:16px 22px 14px;box-shadow:var(--edge);display:grid;gap:12px;justify-items:center;text-align:center}
+.names h1{margin:0;font-size:clamp(26px,5vh,40px)}.names div{display:grid;grid-template-columns:1fr 1fr;gap:16px;width:100%}.names label{display:grid;justify-items:center;gap:6px;background:var(--rose);border-radius:22px;padding:10px}.names label+label{background:var(--sun)}.names label svg{width:min(15vh,96px);height:min(15vh,96px)}.names input{width:100%;text-align:center}.names .go{background:var(--mint);border-radius:18px;padding:10px 34px;font-weight:800;font-size:22px;box-shadow:var(--edge)}.names p{font-size:14px}
+.row input{width:min(260px,60vw)}
 .menu{position:absolute;right:calc(var(--r) + 1vw);top:50%;transform:translateY(-46%);width:min(56vw,760px);display:grid;grid-template-columns:repeat(3,1fr);gap:min(2.4vh,18px)}
 .menu button{height:min(27vh,210px);border-radius:28px;padding:8px 10px 6px;box-shadow:var(--edge);display:flex;flex-direction:column;align-items:center}
 .menu svg{flex:1;min-height:0}.menu span{line-height:1.25;font-size:clamp(15px,2.5vh,20px)}
@@ -54,7 +59,7 @@ h1{font-weight:800;font-size:clamp(30px,6.4vh,52px);line-height:1.05;text-align:
 .pick{right:calc(var(--r) + 2vw);top:50%;transform:translateY(-50%);display:grid;gap:18px}
 .pick button{height:min(30vh,200px);border-radius:30px;padding:16px 22px;display:flex;justify-content:center;gap:8px;background:var(--rose);box-shadow:var(--edge)}.pick button+button{background:var(--mint)}
 .pick svg{width:min(22vh,150px,34vw)}
-.turn{left:var(--l);bottom:var(--b);width:min(20vh,110px);aspect-ratio:1;background:var(--paper);border-radius:28px;padding:10px;box-shadow:var(--edge);animation:pop .4s}
+.turn{display:flex;flex-direction:column;align-items:center;left:var(--l);bottom:var(--b);width:min(20vh,110px);aspect-ratio:1;background:var(--paper);border-radius:28px;padding:10px;box-shadow:var(--edge);animation:pop .4s}.turn{width:auto;aspect-ratio:auto;height:min(20vh,110px);min-width:min(20vh,110px)}.turn svg{flex:1;min-height:0}
 .pad{position:absolute;right:calc(var(--r) + 1vw);top:calc(var(--t) + 76px);bottom:var(--b);width:min(56vw,680px);background:var(--paper);border-radius:34px;box-shadow:var(--edge);display:flex;padding:14px;gap:10px;align-items:center}
 #pad{flex:1;height:100%;touch-action:none;overflow:visible}
 .pad path{fill:none;stroke-linecap:round;stroke-linejoin:round}

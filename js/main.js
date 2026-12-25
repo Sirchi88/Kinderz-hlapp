@@ -1,9 +1,9 @@
 // Ablauf: Start, Auswahl, Spiele, Sticker, Müdigkeit
 import{initWorld,world as w,V}from'./world.js';
 import*as games from'./games.js';
-import{state,save,playTick,tired,wake}from'./store.js';
+import{state,save,playTick,tired,esc,kidId}from'./store.js';
 import{STICKERS,art,cards,icon,nameOf}from'./art.js';
-import{say,hush,fx,unlock,ready}from'./sound.js';
+import{say,hush,fx,unlock,ready,syncNames}from'./sound.js';
 import{openParent}from'./parent.js';
 const $=q=>document.querySelector(q),ui=$('#ui'),NAMES={blitz:'Würfel-Blitz',finger:'Fingerzahlen',hear:'Hör mal!',feed:'Fütter Lumi',hop:'Hüpfpfad',trace:'Zahlen malen'};
 let gen=0,kid=null,bubbleAt=null,touched=0;
@@ -15,12 +15,16 @@ const gate=()=>`<button class="rb gate" aria-label="Elternbereich, zwei Sekunden
 const hold=(sel,f)=>{const b=ui.querySelector(sel);if(!b)return;let t;const stop=()=>{clearTimeout(t);b.classList.remove('on')},go=()=>{stop();void b.offsetWidth;b.classList.add('on');t=setTimeout(()=>{stop();f()},1800)};b.onpointerdown=go;b.onpointerup=b.onpointerleave=b.onpointercancel=stop;b.onkeydown=e=>{if((e.key==='Enter'||e.key===' ')&&!e.repeat)go()};b.onkeyup=stop;b.oncontextmenu=e=>e.preventDefault()};
 const parents=back=>{reset();openParent(ui,back)};
 
-const start=()=>{reset();kid=null;w.cut('start');w.lumi.size=1.12;w.lumi.home=V(0,.04,.5);
- ui.innerHTML=`<div class="top"><span></span>${gate()}</div><div class="who"><h1>Lumis Wolkenreich</h1><div>${state.kids.map((k,i)=>`<button data-i="${i}" aria-label="${nameOf(k.animal)}">${art(k.animal)}</button>`).join('')}</div></div>`;
+/* erster Start: Namen eintragen, sie bleiben nur auf diesem Gerät */
+const names=()=>{reset();kid=null;w.cut('start');w.lumi.size=1.12;w.lumi.home=V(0,.04,.5);
+ ui.innerHTML=`<form class="names"><h1>Wer spielt mit?</h1><div>${state.kids.map((k,i)=>`<label>${art(k.animal)}<input id="name${i}" value="${esc(k.name)}" placeholder="Name" aria-label="Name von Kind ${i+1}" maxlength="14" autocomplete="off" autocapitalize="words" autocorrect="off" spellcheck="false" enterkeyhint="${i?'done':'next'}"></label>`).join('')}</div><button class="go">Los geht’s</button><p>Die Namen bleiben nur auf diesem Gerät. Ändern kannst du sie im Elternbereich.</p></form>`;
+ ui.querySelector('form').onsubmit=e=>{e.preventDefault();const a=$('#name0'),b=$('#name1');if(document.activeElement===a&&a.value.trim()&&!b.value.trim()&&!e.submitter?.matches(':active'))return b.focus();state.kids.forEach((k,i)=>k.name=$('#name'+i).value.trim());state.asked=true;save();syncNames();document.activeElement?.blur();scrollTo(0,0);fx('good');start()}};
+const start=()=>{if(!state.asked)return names();reset();kid=null;w.cut('start');w.lumi.size=1.12;w.lumi.home=V(0,.04,.5);
+ ui.innerHTML=`<div class="top"><span></span>${gate()}</div><div class="who"><h1>Lumis Wolkenreich</h1><div>${state.kids.map((k,i)=>`<button data-i="${i}" aria-label="${esc(k.name)||nameOf(k.animal)}">${art(k.animal)}${k.name?`<b>${esc(k.name)}</b>`:''}</button>`).join('')}</div></div>`;
  on('.who button',d=>{kid=state.kids[d.i];home(true)});hold('.gate',()=>parents(start))};
 const home=hello=>{if(tired(kid))return sleep();reset();w.cut('home');w.lumi.size=1.2;w.lumi.home=V(-1.35,.04,.4);
  ui.innerHTML=`<div class="top"><button class="rb me" aria-label="Anderes Kind">${art(kid.animal)}</button>${gate()}</div><div class="menu">${Object.entries(NAMES).map(([k,t])=>`<button data-g="${k}">${cards[k]}<span>${t}</span></button>`).join('')}<button class="alb" data-g="album">${cards.album}<span>${kid.stickers.length} Sticker</span></button></div>`;
- on('.me',start);on('.menu button',d=>d.g==='album'?album():play(d.g));hold('.gate',()=>parents(()=>kid&&home()));if(hello)w.joy(w.lumi);say('was')};
+ on('.me',start);on('.menu button',d=>d.g==='album'?album():play(d.g));hold('.gate',()=>parents(()=>kid&&home()));if(hello)w.joy(w.lumi);hello&&kid.name?say('hi',kidId(kid),'was'):say('was')};
 const album=()=>{reset();say('album');ui.innerHTML=`<div class="album" role="dialog" aria-label="Stickeralbum"><button class="rb home" aria-label="Zurück">${icon.home}</button><div class="book">${STICKERS.map(s=>`<button data-s="${s}" ${kid.stickers.includes(s)?`aria-label="${nameOf(s)}"`:'disabled class="no" aria-label="Noch nicht gefunden"'}>${art(s)}</button>`).join('')}</div></div>`;on('.home',()=>home());ui.querySelectorAll('.book button').forEach(b=>b.addEventListener('click',()=>{fx('hop');b.classList.remove('hey');void b.offsetWidth;b.classList.add('hey')}))};
 const sleep=()=>{reset();w.cut('home');w.lumi.size=1.2;w.lumi.home=V(-1.35,-.52,.4);w.lumi.sleep=1;say('muede');
  ui.innerHTML=`<div class="night"></div><div class="top"><button class="rb me" aria-label="Anderes Kind">${art(kid.animal)}</button>${gate()}</div><div class="zzz"><div>${art('stern')}</div><p>Lumi schläft</p></div>`;on('.me',start);hold('.gate',()=>parents(()=>kid&&home()))};
@@ -39,7 +43,7 @@ const play=async name=>{reset();const my=gen,total=games.ROUNDS[name];let done=0
   button:(html,label)=>live(new Promise(r=>{bot.innerHTML=`<button class="ok" aria-label="${label}">${html}</button>`;on('#bot button',()=>r())})),
   roll:()=>live(new Promise(r=>{bot.innerHTML='<button id="roll" aria-label="Würfeln"></button>';$('#roll').onclick=()=>{$('#roll').disabled=true;r()}})),
   ask:(id,opts)=>{w.cut('home');w.lumi.size=1.2;w.lumi.home=V(-1.35,.04,.4);rep=[id];say(id);panel.innerHTML=`<div class="pick">${opts.map((o,i)=>`<button data-i="${i}" aria-label="${o.label}">${o.html}</button>`).join('')}</div>`;return live(new Promise(r=>on('.pick button',d=>{panel.innerHTML='';r(opts[d.i].v)})))},
-  players:()=>{},turnOf:a=>{panel.innerHTML=`<div class="turn">${art(a)}</div>`},
+  players:()=>{},turnOf:k=>{panel.innerHTML=`<div class="turn">${art(k.animal)}${k.name?`<b>${esc(k.name)}</b>`:''}</div>`},
   bubble:(h,at)=>{bub.hidden=!h;bub.innerHTML=h||'';bubbleAt=h?at:null}};
  if(name!=='hop')await g.say(name);if(my!==gen)return;
  try{await games[name](g)}catch(e){console.error(e);if(my===gen)return home()}

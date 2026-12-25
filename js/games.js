@@ -1,7 +1,7 @@
 // Die vier Spiele. "g" ist der Spielkontext aus main.js: nach dem Verlassen löst sich kein await mehr auf.
 import{world as w,V}from'./world.js';
 import{art,dots,food,icon,split}from'./art.js';
-import{note}from'./store.js';
+import{note,kidId}from'./store.js';
 import{fx}from'./sound.js';
 const pick=a=>a[Math.floor(Math.random()*a.length)];
 const praise=()=>'ja'+(1+Math.floor(Math.random()*3));
@@ -60,7 +60,7 @@ export const hop=async g=>{
  P.forEach(p=>{p.a.size=two?.72:.82;p.a.home=spot(p,0);p.a.g.visible=true});
  for(let trip=0,i=0;trip<2;i++){
   const p=P[i%P.length];if(p.at===10)continue;const k=p.k,goalMode=k.show==='ziffer';w.focus=p.a;
-  if(two){g.turnOf(k.animal);await g.say('dran')}else g.say('wuerfeln');g.repeat(['wuerfeln']);
+  if(two){g.turnOf(k);await g.say(kidId(k),'dran')}else g.say('wuerfeln');g.repeat(['wuerfeln']);
   w.dice[0].g.visible=true;w.dice[0].box.castShadow=false;await g.roll();const n=1+Math.floor(Math.random()*Math.min(6,k.max));fx('roll');await w.dice[0].roll(n,0);await slow(g,n);
   const goal=Math.min(10,p.at+n);
   if(goalMode){g.repeat(['wohin']);g.say('wohin');const o=await g.tap(w.steps.slice(1).map(s=>s.g.userData.hit)),s=o.userData.step;note(k,'hop',n,s===goal);if(s===goal){fx('good');await g.say(praise())}else{fx('oops');await g.say('zaehlen')}}
